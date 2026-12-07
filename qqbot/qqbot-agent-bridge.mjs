@@ -1178,7 +1178,7 @@ function formatDurationCN(millis) {
   return hours ? `${hours} 小时 ${minutes} 分钟` : `${minutes} 分钟`
 }
 
-function formatPlaytimeReport(data, binding) {
+function formatPlaytimeReport(data, binding, options = {}) {
   const name = bindingDisplayName(binding)
   const siteUsername = String(binding.siteUsername || '').trim()
   const account = siteUsername && siteUsername !== name && isReasonableDisplayName(siteUsername)
@@ -1196,12 +1196,46 @@ function formatPlaytimeReport(data, binding) {
     lines.push('', '还没有服务器上报你的在线记录。')
     return lines.join('\n')
   }
+  const visibleIds = options.visibleIds instanceof Set ? options.visibleIds : null
+  const visibleServers = []
+  let closedCount = 0
+  let closedTotal = 0
+  let closedAfk = 0
+  let closedLastSeen = null
+  for (const server of servers) {
+    const id = String(server.id || '')
+    const isVisible = visibleIds
+      ? visibleIds.has(id)
+      : server.visible === undefined || server.visible !== false
+    if (isVisible) {
+      visibleServers.push(server)
+      continue
+    }
+    closedCount += 1
+    closedTotal += Math.max(0, Number(server.totalMillis) || 0)
+    closedAfk += Math.max(0, Number(server.afkMillis) || 0)
+    if (server.lastSeenAt && (!closedLastSeen || String(server.lastSeenAt) > String(closedLastSeen))) {
+      closedLastSeen = server.lastSeenAt
+    }
+  }
+  if (closedCount) {
+    visibleServers.push({
+      id: '__closed__',
+      name: '已关闭服务器',
+      totalMillis: closedTotal,
+      afkMillis: closedAfk,
+      activeMillis: Math.max(0, closedTotal - closedAfk),
+      lastSeenAt: closedLastSeen,
+      online: false,
+      closed: true,
+    })
+  }
   lines.push('', '分服记录：')
-  for (const server of servers.slice(0, 8)) {
+  for (const server of visibleServers.slice(0, 8)) {
     const status = server.online ? '在线' : '离线'
     lines.push(`${server.name || server.id || '未知服务器'}：在线 ${formatDurationCN(server.totalMillis)} · 挂机 ${formatDurationCN(server.afkMillis)}（${status}）`)
   }
-  if (servers.length > 8) lines.push(`…还有 ${servers.length - 8} 个服务器未展开`)
+  if (visibleServers.length > 8) lines.push(`…还有 ${visibleServers.length - 8} 个服务器未展开`)
   lines.push('', '数据来自服务器玩家活动上报。')
   return lines.join('\n')
 }
@@ -3266,7 +3300,7 @@ async function handleCommand(message, text) {
           const onlineText = server.online
             ? (maxPlayers > 0 ? `在线：${onlineCount}/${maxPlayers} 人` : `在线：${onlineCount} 人`)
             : '状态：离线'
-          lines.push('', `${server.name || '未命名服务器'}${server.hidden ? '（隐藏）' : ''}`, `· ${onlineText}`)
+          lines.push('', `${server.name || '未命名服务器'}`, `· ${onlineText}`)
           if (server.address) lines.push(`· 地址：${server.address}`)
           if (!server.online) continue
           const names = namesByServer.get(String(server.id)) || []
@@ -3314,7 +3348,14 @@ async function handleCommand(message, text) {
           : '还没有服务器上报你的在线时长数据，等服务器心跳上报后再试。')
         return true
       }
-      await sendText(message, formatPlaytimeReport(data, binding), { maxChunks: 3 })
+      let visibleIds = null
+      try {
+        const status = await getMcServerStatus()
+        visibleIds = new Set((status.servers || []).map(server => String(server.id)))
+      } catch (error) {
+        log(`读取公开服务器列表失败，在线时长暂不合并隐藏服：${describeError(error).slice(0, 160)}`)
+      }
+      await sendText(message, formatPlaytimeReport(data, binding, { visibleIds }), { maxChunks: 3 })
     } catch (error) {
       log(`查询我的在线时长失败：${describeError(error).slice(0, 200)}`)
       await sendText(message, `查询在线时长失败：${describeError(error).slice(0, 200)}`)

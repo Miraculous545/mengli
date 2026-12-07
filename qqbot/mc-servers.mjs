@@ -59,5 +59,5 @@ export function mergeServerLists(publicServers = [], allServers = []) {
       hidden,
     })
   }
-  return [...merged.values()]
+  return [...merged.values()].filter(server => server.hidden !== true)
 }
