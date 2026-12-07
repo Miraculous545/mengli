@@ -220,6 +220,7 @@ curl.exe http://127.0.0.1:8765/api/health
 - `runtime/memory.db`（包含群友记忆和黑名单）
 - `runtime/mengli-bindings.json`
 - `runtime/bot-settings.json`
+- `runtime/mc-news-watch-state.json`（新闻去重游标，可选）
 
 SQLite 运行中不要直接复制 `memory.db`，用 `VACUUM INTO` 或先停桥接。备份文件不要提交到 Git。
 

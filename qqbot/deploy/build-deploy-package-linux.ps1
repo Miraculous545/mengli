@@ -61,7 +61,7 @@ db.close();
   } else {
     Write-Warn '没有 runtime/memory.db，Linux 包将使用空记忆'
   }
-  foreach ($name in @('mengli-bindings.json', 'bot-settings.json', 'mengli-push-state.json')) {
+  foreach ($name in @('mengli-bindings.json', 'bot-settings.json', 'mengli-push-state.json', 'mc-news-watch-state.json')) {
     $source = Join-Path (Join-Path $root 'runtime') $name
     if (Test-Path $source) {
       Copy-Item $source (Join-Path $data $name) -Force
