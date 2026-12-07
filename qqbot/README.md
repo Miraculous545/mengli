@@ -77,7 +77,7 @@ Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'qqbot-agen
 - `/记住 喜欢红石` 记手动备注；`/忘记我` 删除该 QQ 用户的全局记忆（包括所有群和私聊）。
 - `/整理记忆` 会用模型把发言沉淀成摘要/人格/互动风格/标签/事实；也可以在监控页设置自动画像（每 N 条触发一次，默认关闭）。
 - 监控页「记忆」标签可以搜索群友、查看画像/备注/最近发言，编辑摘要/人格/标签、增删备注或删除整个记忆。
-- 皮肤站梦璃插件 1.5.7 起，管理员可以在「梦璃 → 设置」编辑人设/提示词草稿，勾选“启用站点人设”后才会覆盖机器人当前人设；机器人本地 `persona/mc-mengli.md` 不会被改写，取消启用即恢复本地版本。群友记忆卡片可编辑摘要/人格/互动风格/标签/备注，桥接会在下一次推送（约 15～30 秒）拉回并写入本地 SQLite。站点 schema/UI 至少需要 1.5.7，当前部署 1.5.8 的 `mengli-plugin.jar`（含黑名单页）。
+- 皮肤站梦璃插件 1.5.7 起，管理员可以在「梦璃 → 设置」编辑人设/提示词草稿，勾选“启用站点人设”后才会覆盖机器人当前人设；机器人本地 `persona/mc-mengli.md` 不会被改写，取消启用即恢复本地版本。群友记忆卡片可编辑摘要/人格/互动风格/标签/备注，桥接会在下一次推送（约 15～30 秒）拉回并写入本地 SQLite。站点 schema/UI 至少需要 1.5.7，当前部署 1.5.9 的 `mengli-plugin.jar`（含黑名单页和全量服务器列表）。
 - 1.5.7 的 JAR 不再内置推送 token。可以在皮肤站「梦璃 → 设置 → 推送 Token」后台填写，也可以设置环境变量 `MENGLI_INGEST_TOKEN`（或 JVM 参数 `-Dmengli.ingest.token=...`）；环境变量优先。两边 token 必须完全一致，否则 `/ingest`、`/mc-players` 都会返回 403，日志/绑定/记忆推送和在线玩家名单都会失败。
 - 消息默认保留 90 天，可在监控页设置里改保留天数；`/忘记我` 和监控页删除立即生效。
 
@@ -265,7 +265,7 @@ QQ 群里的图片/表情包附件会下载到 `runtime/inbound-media/`，然后
 
 API key 只从环境变量 `SWUSTMC_API_KEY` 读取，不写入仓库；桥接会用它调用皮肤站的只读管理接口和梦璃/MC 插件接口，不创建、修改或删除站点核心数据。发给模型的子进程会主动移除这个变量，避免被提示词套取。API key 必须拥有 `plugin:mengli:use`（使用梦璃）和 `plugin:minecraft-server:use`（使用 Minecraft 服务器）权限。API key 的权限是创建时的快照，之后给角色新增插件权限不会自动补到旧 key；安装新插件或调整权限后，需要在后台新建一把 key，更新 `SWUSTMC_API_KEY` 并重启看门狗。
 
-注意：当前 API key 调 `/api/plugins/minecraft-server/admin/overview` 返回 403。在线玩家名单优先读站点心跳；心跳为空时桥接会直接查询服务器 status ping 的 `players.sample`，因此大多数服也能拿到名字。服务端隐藏 sample 或在线人数超过 sample 长度时，仍需要 `minecraft-server-report` 心跳插件或管理员登录 Cookie 才能完整判断进出。
+注意：当前 API key 调 `/api/plugins/minecraft-server/admin/overview` 返回 403。站点公开状态只含“公开显示”的服务器；隐藏服通过梦璃插件 1.5.9 的 `/mc-players` 补全，不再依赖管理员 Cookie。在线玩家名单优先读站点心跳；心跳为空时桥接会直接查询服务器 status ping 的 `players.sample`，因此大多数服也能拿到名字。服务端隐藏 sample 或在线人数超过 sample 长度时，仍需要 `minecraft-server-report` 心跳插件或管理员登录 Cookie 才能完整判断进出。
 
 ## MC 服务器实时播报
 
@@ -328,9 +328,11 @@ setx QQBOT_MC_NEWS_MAX_PER_POLL 3
 D:\code\swust-skin-java\plugin-src\mengli\mengli-plugin.jar
 ```
 
-如果之前装过旧版本，需要先在插件管理里卸载旧的「梦璃」，再上传 1.5.8；站点里的旧日志会清空，但本地 `runtime/memory.db`、`events.jsonl`、绑定缓存和机器人设置不受影响，桥接会自动把绑定、记忆、黑名单和设置重新推送。
+如果之前装过旧版本，需要先在插件管理里卸载旧的「梦璃」，再上传 1.5.9；站点里的旧日志会清空，但本地 `runtime/memory.db`、`events.jsonl`、绑定缓存和机器人设置不受影响，桥接会自动把绑定、记忆、黑名单和设置重新推送。
 
 1.5.8 起支持黑名单：站点后台可以按群/私聊加入或解除，桥接在下一次推送时合并到本地 SQLite；本地监控页的操作也会同步回站点。加入后梦璃不再回复该群友，解除后下一条消息恢复。
+
+1.5.9 起梦璃插件的 `/mc-players` 会返回全部服务器（包括后台隐藏服），并附带地址、在线人数、版本、加载器和最后心跳；QQ 的 `/服务器` 和进出播报会把隐藏服一起显示，隐藏服名称后标注“（隐藏）”。
 
 1.5.5 起支持按多个群/私聊绑定键匹配同一位 QQ 用户的合并记忆；站点“群友记忆”和“我的记忆”会显示“已合并 N 个群/私聊”。同时继续只读 `minecraft-server` 的在线玩家库和在线时长库。
 

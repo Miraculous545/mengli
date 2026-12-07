@@ -353,11 +353,18 @@ public final class MengliPlugin implements SkinPlugin {
             try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath());
                  PreparedStatement statement = connection.prepareStatement("""
                          SELECT s.id AS server_id, s.name AS server_name,
+                                s.host AS server_host, s.port AS server_port,
+                                s.description AS server_description, s.visible AS server_visible,
+                                s.sort_order AS server_sort_order,
+                                st.online_count AS status_online_count,
+                                st.max_players AS status_max_players,
+                                st.version AS status_version, st.loader AS status_loader,
+                                st.observed_at AS status_observed_at, st.received_at AS status_received_at,
                                 p.name AS player_name, p.uuid AS player_uuid,
                                 p.afk, p.session_started_at
                          FROM servers s
+                         LEFT JOIN server_status st ON st.server_id = s.id
                          LEFT JOIN online_players p ON p.server_id = s.id
-                         WHERE s.visible = 1
                          ORDER BY s.sort_order ASC, s.created_at ASC, p.name ASC
                          """);
                  ResultSet rows = statement.executeQuery()) {
@@ -368,10 +375,36 @@ public final class MengliPlugin implements SkinPlugin {
                         Map<String, Object> item = new LinkedHashMap<>();
                         item.put("id", key);
                         item.put("name", "");
+                        item.put("host", "");
+                        item.put("port", 0);
+                        item.put("address", "");
+                        item.put("description", "");
+                        item.put("visible", true);
+                        item.put("sortOrder", 0);
+                        item.put("statusOnlineCount", 0);
+                        item.put("maxPlayers", 0);
+                        item.put("version", "");
+                        item.put("loader", "");
+                        item.put("observedAt", null);
+                        item.put("receivedAt", null);
                         item.put("players", new ArrayList<Map<String, Object>>());
                         return item;
                     });
                     server.put("name", rows.getString("server_name"));
+                    server.put("host", rows.getString("server_host"));
+                    server.put("port", rows.getInt("server_port"));
+                    server.put("description", rows.getString("server_description"));
+                    server.put("visible", rows.getInt("server_visible") != 0);
+                    server.put("sortOrder", rows.getInt("server_sort_order"));
+                    int statusOnline = rows.getInt("status_online_count");
+                    Object previousOnline = server.get("statusOnlineCount");
+                    int previousOnlineValue = previousOnline instanceof Number number ? number.intValue() : 0;
+                    server.put("statusOnlineCount", Math.max(previousOnlineValue, statusOnline));
+                    server.put("maxPlayers", rows.getInt("status_max_players"));
+                    server.put("version", rows.getString("status_version"));
+                    server.put("loader", rows.getString("status_loader"));
+                    server.put("observedAt", rows.getString("status_observed_at"));
+                    server.put("receivedAt", rows.getString("status_received_at"));
                     String playerName = rows.getString("player_name");
                     if (playerName != null && !playerName.isBlank()) {
                         Map<String, Object> player = new LinkedHashMap<>();
@@ -387,7 +420,14 @@ public final class MengliPlugin implements SkinPlugin {
                 for (Map<String, Object> server : grouped.values()) {
                     @SuppressWarnings("unchecked")
                     List<Map<String, Object>> players = (List<Map<String, Object>>) server.get("players");
-                    server.put("onlineCount", players.size());
+                    Object hint = server.remove("statusOnlineCount");
+                    int statusOnline = hint instanceof Number number ? number.intValue() : 0;
+                    server.put("onlineCount", Math.max(players.size(), statusOnline));
+                    server.put("online", statusOnline > 0 || !players.isEmpty());
+                    String host = String.valueOf(server.get("host") == null ? "" : server.get("host")).trim();
+                    int port = server.get("port") instanceof Number number ? number.intValue() : 0;
+                    if (!host.isEmpty()) server.put("address", port > 0 ? host + ":" + port : host);
+                    server.put("hidden", !Boolean.TRUE.equals(server.get("visible")));
                     servers.add(server);
                 }
             }

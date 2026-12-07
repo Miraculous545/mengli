@@ -24,6 +24,7 @@ import { formatNewsMarkdown, formatNewsText, startMcNewsWatch } from './mc-news-
 import { startMengliPush } from './mengli-push.mjs'
 import { bindMengliAccount, getMcOnlinePlayers, getMcPlaytime, lookupMengliBinding, mengliSiteConfigured } from './mengli-site.mjs'
 import { getMcPlayerSample } from './mc-ping.mjs'
+import { mergeServerLists } from './mc-servers.mjs'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const RUNTIME_DIR = join(ROOT, 'runtime')
@@ -1234,11 +1235,11 @@ function serverEndpoints(server) {
   return endpoints
 }
 
-async function getOnlineNamesByServer(status) {
+async function getOnlineNamesByServer(status, overview = null) {
   const namesByServer = new Map()
   try {
-    const overview = await getMcOnlinePlayers()
-    for (const server of Array.isArray(overview?.servers) ? overview.servers : []) {
+    const data = overview || await getMcOnlinePlayers()
+    for (const server of Array.isArray(data?.servers) ? data.servers : []) {
       const names = (Array.isArray(server.players) ? server.players : [])
         .map(player => String(player?.name || '').trim())
         .filter(Boolean)
@@ -3246,19 +3247,26 @@ async function handleCommand(message, text) {
     }
     try {
       const status = await getMcServerStatus()
-      const namesByServer = await getOnlineNamesByServer(status)
+      let overview = null
+      try {
+        overview = await getMcOnlinePlayers()
+      } catch (error) {
+        log(`读取全量服务器失败，只显示公开服务器：${describeError(error).slice(0, 160)}`)
+      }
+      const servers = mergeServerLists(status.servers, overview?.servers)
+      const namesByServer = await getOnlineNamesByServer({ ...status, servers }, overview)
       const playerLimit = Math.max(1, Math.min(20, Number(settings.mcPlayerLimit) || 5))
       const lines = ['MC 服务器状态']
-      if (!status.servers.length) {
+      if (!servers.length) {
         lines.push('', '还没有登记服务器。')
       } else {
-        for (const server of status.servers) {
+        for (const server of servers) {
           const onlineCount = Math.max(0, Number(server.onlineCount) || 0)
           const maxPlayers = Math.max(0, Number(server.maxPlayers) || 0)
           const onlineText = server.online
             ? (maxPlayers > 0 ? `在线：${onlineCount}/${maxPlayers} 人` : `在线：${onlineCount} 人`)
             : '状态：离线'
-          lines.push('', server.name || '未命名服务器', `· ${onlineText}`)
+          lines.push('', `${server.name || '未命名服务器'}${server.hidden ? '（隐藏）' : ''}`, `· ${onlineText}`)
           if (server.address) lines.push(`· 地址：${server.address}`)
           if (!server.online) continue
           const names = namesByServer.get(String(server.id)) || []

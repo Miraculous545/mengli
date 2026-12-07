@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { getMcAdminOverview, getMcServerStatus } from './skin-site.mjs'
 import { getMcOnlinePlayers } from './mengli-site.mjs'
 import { getMcPlayerSample } from './mc-ping.mjs'
+import { mergeServerLists } from './mc-servers.mjs'
 
 function readState(file) {
   try {
@@ -273,10 +274,12 @@ export function startMcWatch({ root, groups, intervalMs = 20000, send, log, play
     try {
       const overview = await getMcOnlinePlayers()
       players = playersByServer(overview)
+      status.servers = mergeServerLists(status.servers, overview?.servers)
     } catch (error) {
       try {
         const overview = await getMcAdminOverview()
         players = playersByServer(overview)
+        status.servers = mergeServerLists(status.servers, overview?.servers)
       } catch (fallbackError) {
         if (!cookieWarned) {
           cookieWarned = true
