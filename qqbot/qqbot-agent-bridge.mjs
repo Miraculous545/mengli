@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { MemoryStore } from './memory/store.mjs'
 import { getMcServerStatus, getSiteUserAvatar, getSkinPlayersForUser, searchSkinPlayers, skinSiteConfigured } from './skin-site.mjs'
 import { startMcWatch } from './mc-watch.mjs'
+import { formatNewsMarkdown, formatNewsText, startMcNewsWatch } from './mc-news-watch.mjs'
 import { startMengliPush } from './mengli-push.mjs'
 import { bindMengliAccount, getMcOnlinePlayers, getMcPlaytime, lookupMengliBinding, mengliSiteConfigured } from './mengli-site.mjs'
 import { getMcPlayerSample } from './mc-ping.mjs'
@@ -54,6 +55,11 @@ const ALLOW_GROUPS = csv(process.env.QQBOT_ALLOW_GROUPS)
 const MC_WATCH_ENABLED = /^(1|true|yes)$/i.test(process.env.QQBOT_MC_WATCH || '')
 const MC_NOTIFY_GROUPS = csv(process.env.QQBOT_MC_NOTIFY_GROUPS)
 const MC_WATCH_INTERVAL_MS = numberEnv('QQBOT_MC_WATCH_INTERVAL_MS', 20000)
+const MC_NEWS_WATCH_ENABLED = /^(1|true|yes)$/i.test(process.env.QQBOT_MC_NEWS_WATCH || '')
+const MC_NEWS_GROUPS = csv(process.env.QQBOT_MC_NEWS_GROUPS)
+const MC_NEWS_INTERVAL_MS = numberEnv('QQBOT_MC_NEWS_INTERVAL_MS', 300000)
+const MC_NEWS_MAX_PER_POLL = numberEnv('QQBOT_MC_NEWS_MAX_PER_POLL', 3)
+const MC_NEWS_PUSH_EXISTING = /^(1|true|yes)$/i.test(process.env.QQBOT_MC_NEWS_PUSH_EXISTING || '')
 const PERSONA_FILE = process.env.QQBOT_PERSONA_FILE || join(ROOT, 'persona', 'mc-mengli.md')
 const PERSONA_OVERRIDE_FILE = join(RUNTIME_DIR, 'persona-override.md')
 const PERSONA_MAX = numberEnv('QQBOT_PERSONA_MAX', 6000)
@@ -940,6 +946,38 @@ async function sendText(message, text, options = {}) {
   }
   lastReplyAt = new Date().toISOString()
   writeStatus()
+}
+
+async function sendNewsToGroup(groupId, item) {
+  const markdown = formatNewsMarkdown(item)
+  const fallback = formatNewsText(item)
+  const target = {
+    kind: 'group',
+    peerId: groupId,
+    msgId: null,
+    eventId: null,
+    receivedAt: 0,
+    attachments: [],
+    raw: {},
+    nickname: '',
+    userId: '',
+  }
+  try {
+    const body = {
+      msg_type: 2,
+      content: fallback,
+      markdown: { content: markdown },
+      msg_seq: nextSequence(groupId),
+    }
+    await qqApi(`/v2/groups/${encodeURIComponent(groupId)}/messages`, { method: 'POST', body })
+    recordEvent('news_push', { peerId: groupId, title: item?.title || '', url: item?.url || '', mode: 'markdown' })
+    return 'markdown'
+  } catch (error) {
+    log(`新闻卡片发送失败，回退文本：${describeError(error).slice(0, 200)}`)
+    await sendText(target, fallback, { maxChunks: 3 })
+    recordEvent('news_push', { peerId: groupId, title: item?.title || '', url: item?.url || '', mode: 'text' })
+    return 'text'
+  }
 }
 
 async function sendSkinImages(message, player) {
@@ -4455,4 +4493,17 @@ if (MC_WATCH_ENABLED && !SIMULATE) {
       },
     })
   }, 5000).unref()
+}
+if (MC_NEWS_WATCH_ENABLED && !SIMULATE) {
+  setTimeout(() => {
+    startMcNewsWatch({
+      root: ROOT,
+      groups: MC_NEWS_GROUPS.length ? MC_NEWS_GROUPS : MC_NOTIFY_GROUPS,
+      intervalMs: MC_NEWS_INTERVAL_MS,
+      maxPerPoll: MC_NEWS_MAX_PER_POLL,
+      pushExisting: MC_NEWS_PUSH_EXISTING,
+      log,
+      send: sendNewsToGroup,
+    })
+  }, 9000).unref()
 }

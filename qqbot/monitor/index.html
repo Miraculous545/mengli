@@ -865,6 +865,10 @@
         body = `<div class="ev-line">${badge('黑名单跳过', 'warn')}${sim}
           <span class="ev-title">${esc(aliasFor(event.peerId))}</span>
           <span class="ev-meta">${esc(shortId(event.userId, 8))} · ${esc(event.reason || '已拉黑')}</span></div>`
+      } else if (event.event === 'news_push') {
+        body = `<div class="ev-line">${badge('新闻推送', 'media')}${sim}
+          <span class="ev-title">${esc(aliasFor(event.peerId))}</span>
+          <span class="ev-meta">${esc(event.mode === 'markdown' ? '卡片' : '文本')} · ${esc(event.title || '')}</span></div>`
       } else if (event.event === 'error') {
         body = `<div class="ev-line">${badge('错误', 'error')}${sim}
           <span class="ev-title">${esc(event.scope || '')}</span>

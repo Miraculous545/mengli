@@ -288,6 +288,23 @@ setx QQBOT_MC_WATCH_INTERVAL_MS 20000
 - 获取 Cookie：登录皮肤站后台，DevTools → Network → 任意 `/api/plugins/minecraft-server/admin/overview` 请求 → Request Headers → 复制 `Cookie` 的完整值。更稳妥的是给机器人单独建一个管理员服务账号，避免使用个人登录态。
 - QQ 官方机器人主动群消息有额度限制；发送失败会写日志，不会反复轰炸。
 
+## MC 新闻推送
+
+桥接会定时读取皮肤站 `mc-news` 插件的公开新闻列表（对应 `https://www.swustmc.com/#/plugin/mc-news`），发现新条目后主动发到 QQ 群。
+
+```bat
+setx QQBOT_MC_NEWS_WATCH 1
+setx QQBOT_MC_NEWS_GROUPS "群openid,另一个群openid"
+setx QQBOT_MC_NEWS_INTERVAL_MS 300000
+setx QQBOT_MC_NEWS_MAX_PER_POLL 3
+```
+
+- 不填 `QQBOT_MC_NEWS_GROUPS` 时默认跟随 `QQBOT_MC_NOTIFY_GROUPS`，适合新闻和服务器播报发同一批群。
+- 首次启动只记录当前列表作为基线，不会把历史新闻全部补发；之后按新闻 id 去重，只推新出现的条目。
+- 优先用 QQ 官方 `msg_type=2` markdown 卡片，内容包含标题、来源、分类、时间、摘要和“点击查看原文”；不支持 markdown 时自动回退纯文本。
+- 默认每 5 分钟检查一次；一次最多推 3 条，避免站点一次抓到多条时刷屏。
+- 临时测试时可以把 `QQBOT_MC_NEWS_PUSH_EXISTING` 设为 `1`，首次建立基线后额外推送当前最新的几条；测试完请关闭。
+- 目标群修改后需要重启看门狗。要推送到截图里的 543 人大群，需要把该群 openid 填进 `QQBOT_MC_NEWS_GROUPS`；群 openid 可以在该群有人发言后，从监控页左侧群列表复制。
 
 ## 皮肤站梦璃面板
 

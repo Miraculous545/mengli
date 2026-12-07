@@ -142,6 +142,10 @@ MC 播报和访问控制：
 |---|---|
 | `QQBOT_MC_WATCH` | `1` 开启服务器播报 |
 | `QQBOT_MC_NOTIFY_GROUPS` | 播报群 openid，逗号分隔 |
+| `QQBOT_MC_NEWS_WATCH` | `1` 开启 MC 新闻推送 |
+| `QQBOT_MC_NEWS_GROUPS` | 新闻群 openid；留空跟随 `QQBOT_MC_NOTIFY_GROUPS` |
+| `QQBOT_MC_NEWS_INTERVAL_MS` | 新闻轮询间隔，默认 `300000`（5 分钟） |
+| `QQBOT_MC_NEWS_MAX_PER_POLL` | 每轮最多推送条数，默认 `3` |
 | `QQBOT_ALLOW_GROUPS` | 可选；只允许这些群使用 |
 | `QQBOT_ALLOW_USERS` | 可选；只允许这些用户使用 |
 | `SWUSTMC_ADMIN_COOKIE` | 可选；补充在线玩家名单 |
@@ -169,6 +173,8 @@ $vars = @{
   QQBOT_AGENT_MODEL = 'qwen3.8-flash'
   QQBOT_MC_WATCH = '1'
   QQBOT_MC_NOTIFY_GROUPS = '<GROUP_OPENID_1>,<GROUP_OPENID_2>'
+  QQBOT_MC_NEWS_WATCH = '1'
+  QQBOT_MC_NEWS_GROUPS = '<NEWS_GROUP_OPENID_1>,<NEWS_GROUP_OPENID_2>'
 }
 foreach ($item in $vars.GetEnumerator()) {
   [Environment]::SetEnvironmentVariable($item.Key, $item.Value, 'User')

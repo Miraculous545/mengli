@@ -177,6 +177,11 @@ function logView(event) {
     badge = 'is-error'
     categories.push('blacklist', 'other')
     detail = `用户 ${userId || '—'}${event.reason ? ` · ${event.reason}` : ' · 已拉黑'}`
+  } else if (name === 'news_push') {
+    label = '新闻推送'
+    badge = 'is-media'
+    categories.push('news', 'other')
+    detail = `${event.title || ''}${event.mode ? ` · ${event.mode === 'markdown' ? '卡片' : '文本'}` : ''}`
   } else if (name === 'memory') {
     label = '记忆整理'
     badge = 'is-agent'
@@ -218,6 +223,7 @@ function renderLogs(state) {
     ['agent', 'Agent'],
     ['auto', '自动回复'],
     ['blacklist', '黑名单'],
+    ['news', '新闻'],
     ['error', '错误'],
     ['other', '其他'],
   ]
