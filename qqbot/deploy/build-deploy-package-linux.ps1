@@ -93,7 +93,29 @@ $firstRun = @'
 $zip = Join-Path $OutputDir "mengli-linux.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Write-Host '压缩 Linux 部署包...'
-Compress-Archive -Path $pkg -DestinationPath $zip -Force
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$pkgParent = Split-Path -Parent $pkg
+$zipStream = [System.IO.File]::Open($zip, [System.IO.FileMode]::Create)
+$archive = New-Object System.IO.Compression.ZipArchive($zipStream, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+  Get-ChildItem -Path $pkg -Recurse -File -Force | ForEach-Object {
+    $relative = $_.FullName.Substring($pkgParent.Length + 1).Replace('\', '/')
+    $entry = $archive.CreateEntry($relative, [System.IO.Compression.CompressionLevel]::Optimal)
+    $entry.LastWriteTime = $_.LastWriteTime
+    $source = [System.IO.File]::OpenRead($_.FullName)
+    $target = $entry.Open()
+    try {
+      $source.CopyTo($target)
+    } finally {
+      $target.Dispose()
+      $source.Dispose()
+    }
+  }
+} finally {
+  $archive.Dispose()
+  $zipStream.Dispose()
+}
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 
 Write-Host ''

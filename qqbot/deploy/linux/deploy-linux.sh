@@ -154,7 +154,7 @@ if [[ -d "$ROOT/runtime-data" ]]; then
   if [[ -f "$ROOT/runtime/memory.db" && "$DRY_RUN" -eq 0 ]]; then
     cp -f "$ROOT/runtime/memory.db" "$ROOT/runtime/backup/memory-before-linux-$(date +%Y%m%d-%H%M%S).db"
   fi
-  for name in memory.db mengli-bindings.json bot-settings.json mengli-push-state.json; do
+  for name in memory.db mengli-bindings.json bot-settings.json mengli-push-state.json mc-news-watch-state.json; do
     if [[ -f "$ROOT/runtime-data/$name" ]]; then
       run cp -f "$ROOT/runtime-data/$name" "$ROOT/runtime/$name"
       printf '    %s\n' "$name"
@@ -232,9 +232,17 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
     printf 'QQBOT_SECRET=%s\n' "$APP_SECRET"
     printf 'SWUSTMC_API_KEY=%s\n' "$SKIN_KEY"
     printf 'MENGLI_INGEST_TOKEN=%s\n' "$INGEST_TOKEN"
+    if [[ -n "${SWUSTMC_BASE_URL:-}" ]]; then printf 'SWUSTMC_BASE_URL=%s\n' "$SWUSTMC_BASE_URL"; fi
+    if [[ -n "${MENGLI_INGEST_URL:-}" ]]; then printf 'MENGLI_INGEST_URL=%s\n' "$MENGLI_INGEST_URL"; fi
+    if [[ -n "${ZCODE_PERSONAL_PROVIDER_CONFIG_FILE:-}" ]]; then printf 'ZCODE_PERSONAL_PROVIDER_CONFIG_FILE=%s\n' "$ZCODE_PERSONAL_PROVIDER_CONFIG_FILE"; fi
     printf 'QQBOT_AGENT_MODEL=%s\n' "$MODEL"
     printf 'QQBOT_MC_WATCH=%s\n' "$MC_WATCH"
     printf 'QQBOT_MC_NOTIFY_GROUPS=%s\n' "$MC_GROUPS"
+    if [[ -n "${QQBOT_MC_NEWS_WATCH:-}" ]]; then printf 'QQBOT_MC_NEWS_WATCH=%s\n' "$QQBOT_MC_NEWS_WATCH"; fi
+    if [[ -n "${QQBOT_MC_NEWS_GROUPS:-}" ]]; then printf 'QQBOT_MC_NEWS_GROUPS=%s\n' "$QQBOT_MC_NEWS_GROUPS"; fi
+    if [[ -n "${QQBOT_MC_NEWS_INTERVAL_MS:-}" ]]; then printf 'QQBOT_MC_NEWS_INTERVAL_MS=%s\n' "$QQBOT_MC_NEWS_INTERVAL_MS"; fi
+    if [[ -n "${QQBOT_MC_NEWS_MAX_PER_POLL:-}" ]]; then printf 'QQBOT_MC_NEWS_MAX_PER_POLL=%s\n' "$QQBOT_MC_NEWS_MAX_PER_POLL"; fi
+    if [[ -n "${QQBOT_MC_NEWS_PUSH_EXISTING:-}" ]]; then printf 'QQBOT_MC_NEWS_PUSH_EXISTING=%s\n' "$QQBOT_MC_NEWS_PUSH_EXISTING"; fi
     printf 'QQBOT_AGENT_CWD=%s\n' "$ROOT/workspace"
     printf 'HOME=%s\n' "$RUN_HOME"
     if [[ -n "${ZCODE_CLI:-}" ]]; then printf 'ZCODE_CLI=%s\n' "$ZCODE_CLI"; fi

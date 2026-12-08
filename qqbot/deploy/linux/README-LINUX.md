@@ -137,6 +137,19 @@ ZCODE_CLI=/绝对路径/zcode
 
 `SWUSTMC_API_KEY` 需要 `plugin:mengli:use`（使用梦璃）和 `plugin:minecraft-server:use`（使用 Minecraft 服务器）权限。API key 的权限是创建时的快照；站点新增插件后旧 key 不会自动补权限，需要新建 key 后更新此文件并重启 `mengli-qqbot`。
 
+如果皮肤站和机器人在同一台服务器，建议在 `qqbot.env` 增加内网地址，避免机器人绕公网访问自己：
+
+```text
+SWUSTMC_BASE_URL=http://127.0.0.1:3000
+MENGLI_INGEST_URL=http://127.0.0.1:3000/api/plugins/mengli/ingest
+```
+
+如果使用专用的 ZCode provider 配置（例如把可用 provider 排在第一位），增加：
+
+```text
+ZCODE_PERSONAL_PROVIDER_CONFIG_FILE=/home/<运行用户>/.zcode/v2/provider_config-bot.json
+```
+
 ## 4. 常用命令
 
 ```bash
