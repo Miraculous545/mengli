@@ -1873,7 +1873,7 @@ async function tryParseMediaMetadata(message, text) {
       title: data.title || '',
       sourceUrl: data.sourceUrl || '',
     })
-    if (!message.mediaOnly) {
+    if (!message.mediaOnly || /梦璃/u.test(String(message.content || ''))) {
       try {
         await sendText(message, '收到，冒险家，我去传送门里看看这个链接～', { maxChunks: 1 })
       } catch (error) {
