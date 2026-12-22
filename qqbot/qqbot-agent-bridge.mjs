@@ -3007,7 +3007,7 @@ async function runConversationTurn(message, text, job, media = null) {
         })
       } catch (error) {
         // 会话不存在/无法恢复时，丢掉映射重开一轮。
-        if (resumeSessionId && /session|会话|resume|not found|不存在/i.test(String(error.message))) {
+        if (resumeSessionId && /session|会话|resume|not found|不存在|statusCode:\s*400|HTTP\s*400|bad request|invalid_request/i.test(String(error.message))) {
           log(`恢复会话失败，重开：${String(error.message).slice(0, 200)}`)
           sessions.delete(key)
           saveSessions()
