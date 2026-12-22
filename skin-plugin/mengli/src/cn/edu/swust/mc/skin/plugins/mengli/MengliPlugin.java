@@ -478,8 +478,9 @@ public final class MengliPlugin implements SkinPlugin {
                         """);
                      PreparedStatement stats = connection.prepareStatement("""
                         SELECT s.id AS server_id, s.name AS server_name,
-                               COALESCE(SUM(p.total_millis), 0) AS total_millis,
-                               COALESCE(SUM(p.afk_millis), 0) AS afk_millis,
+                               COALESCE(SUM(p.total_millis + p.base_total_millis), 0) AS total_millis,
+                               COALESCE(SUM(MIN(p.afk_millis + p.base_afk_millis,
+                                               p.total_millis + p.base_total_millis)), 0) AS afk_millis,
                                MAX(p.last_seen_at) AS last_seen_at
                         FROM player_stats p
                         JOIN servers s ON s.id = p.server_id
