@@ -212,6 +212,9 @@ class BilibiliParser(BaseVideoParser):
         self._wbi_mixin_key = ""
         self._wbi_key_expires_at = 0.0
         self._wbi_key_lock = asyncio.Lock()
+        self._buvid_cookie = ""
+        self._buvid_cookie_expires_at = 0.0
+        self._buvid_cookie_lock = asyncio.Lock()
         self._default_headers = {
             "User-Agent": UA,
             "Referer": "https://www.bilibili.com",
@@ -237,10 +240,36 @@ class BilibiliParser(BaseVideoParser):
         self._assist_request_pending = True
         self._assist_request_reason = reason or "cookie_unavailable"
 
+    async def _get_buvid_cookie(self, session: aiohttp.ClientSession) -> str:
+        """获取匿名指纹 Cookie，降低 B 站对服务器 IP 的 412 风控。"""
+        if self._buvid_cookie and time.monotonic() < self._buvid_cookie_expires_at:
+            return self._buvid_cookie
+        async with self._buvid_cookie_lock:
+            if self._buvid_cookie and time.monotonic() < self._buvid_cookie_expires_at:
+                return self._buvid_cookie
+            try:
+                async with session.get(
+                    "https://api.bilibili.com/x/frontend/finger/spi",
+                    headers=self._default_headers,
+                    timeout=aiohttp.ClientTimeout(total=10),
+                ) as resp:
+                    if resp.status != 200 or resp.content_type != "application/json":
+                        return self._buvid_cookie
+                    payload = await resp.json()
+                    data = payload.get("data") or {}
+                    b3 = str(data.get("b_3") or "").strip()
+                    b4 = str(data.get("b_4") or "").strip()
+                    if b3 and b4:
+                        self._buvid_cookie = f"buvid3={b3}; buvid4={b4}"
+                        self._buvid_cookie_expires_at = time.monotonic() + 6 * 3600
+            except Exception as exc:
+                logger.debug(f"[bilibili] 获取匿名指纹Cookie失败: {exc}")
+        return self._buvid_cookie
+
     async def _resolve_cookie_header(self, session: aiohttp.ClientSession) -> str:
         """异步获取当前请求可用的 Cookie 请求头。"""
         if not self.cookie_runtime_enabled:
-            return ""
+            return await self._get_buvid_cookie(session)
 
         cookie_header = await self.auth_runtime.get_cookie_header_for_request(session)
         if cookie_header:
@@ -249,7 +278,7 @@ class BilibiliParser(BaseVideoParser):
         self._mark_assist_request(
             self.auth_runtime.cookie_unavailable_reason or "cookie_unavailable"
         )
-        return ""
+        return await self._get_buvid_cookie(session)
 
     def _build_api_headers(
         self, referer: Optional[str] = None, cookie_header: str = ""
@@ -1363,6 +1392,8 @@ class BilibiliParser(BaseVideoParser):
             params["aid"] = self._prepare_aid_param(aid)
         else:
             raise ValueError("必须提供bvid或aid参数")
+        if not cookie_header:
+            cookie_header = await self._get_buvid_cookie(session)
         headers = self._build_api_headers(cookie_header=cookie_header)
         original_error = None
         for api in (UGC_INFO_API, UGC_WBI_INFO_API):
